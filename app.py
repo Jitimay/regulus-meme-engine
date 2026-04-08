@@ -55,14 +55,21 @@ for key, default in {
     "simulation": {},
     "narrative": {},
     "meme_text": "",
+    "meme_text_input": "",
+    "prefill_meme_text": "",
     "live_tokens": [],
     "live_feed_cached": False,
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
 
+# Apply pending textarea prefill before the widget is instantiated.
+if st.session_state.prefill_meme_text:
+    st.session_state.meme_text_input = st.session_state.prefill_meme_text
+    st.session_state.prefill_meme_text = ""
+
 if not os.getenv("GROQ_API_KEY"):
-    st.error("GROQ_API_KEY not set. Add it to .env")
+    st.error("GROQ_API_KEY not set. Add it to Hugging Face Spaces secrets")
     st.stop()
 
 st.markdown("# 📡 REGULUS MEME ENGINE")
@@ -75,14 +82,15 @@ with st.sidebar:
         "Paste meme / tweet / narrative",
         height=130,
         placeholder="New token just dropped 🚀 100x incoming...",
-        key="meme_text",
+        key="meme_text_input",
     )
     token_name = st.text_input("Token name or symbol (optional)")
 
     with st.expander("Quick load test memes"):
         for label, text in TEST_MEMES.items():
             if st.button(label, use_container_width=True):
-                st.session_state.meme_text = text
+                # Queue text prefill for the next rerun to avoid mutating active widget state.
+                st.session_state.prefill_meme_text = text
                 st.rerun()
 
     with st.expander("What-if scenario"):
@@ -212,7 +220,7 @@ with tab2:
             st.caption(f"Volume 24h: ${token['volume_24h']:,.0f} · Liquidity: ${token['liquidity']:,.0f}")
             st.caption(f"Launched: {age_hours} hours ago")
             if st.button(f"Analyze {token['symbol']}", key=f"analyze_live_{idx}"):
-                st.session_state.meme_text = token["meme_text"]
+                st.session_state.prefill_meme_text = token["meme_text"]
                 st.session_state.has_results = False
                 with st.spinner(f"Analyzing {token['symbol']}..."):
                     live_scores = analyze_meme(token["meme_text"], token["symbol"])
